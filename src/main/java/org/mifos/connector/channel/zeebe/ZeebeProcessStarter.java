@@ -3,6 +3,7 @@ package org.mifos.connector.channel.zeebe;
 import io.camunda.zeebe.client.ZeebeClient;
 import io.camunda.zeebe.client.api.command.ClientStatusException;
 import io.camunda.zeebe.client.api.response.ProcessInstanceEvent;
+import io.grpc.Status;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -40,16 +41,9 @@ public class ZeebeProcessStarter {
         }
 
         logger.info("starting workflow HERE:");
-        // TODO if successful transfer response arrives in X timeout return it otherwise do callback
-        try {
-            ProcessInstanceEvent instance = zeebeClient.newCreateInstanceCommand().bpmnProcessId(workflowId).latestVersion()
-                    .variables(variables).send().join();
-            logger.info("zeebee workflow instance from process {} started with transactionId {}, instance key: {}", workflowId,
-                    transactionId, instance.getProcessInstanceKey());
-        } catch (ClientStatusException ex) {
-            logger.error("ClientStatusException occurred : {}", ex.getMessage());
-            throw ex;
-        }
+        ProcessInstanceEvent instance = createInstanceWithRetry(workflowId, variables);
+        logger.info("zeebee workflow instance from process {} started with transactionId {}, instance key: {}", workflowId,
+                transactionId, instance.getProcessInstanceKey());
         return transactionId;
     }
 
@@ -66,17 +60,9 @@ public class ZeebeProcessStarter {
         }
 
         logger.info("starting workflow HERE:");
-        // TODO if successful transfer response arrives in X timeout return it otherwise do callback
-        try {
-            ProcessInstanceEvent instance = zeebeClient.newCreateInstanceCommand().bpmnProcessId(workflowId).latestVersion()
-                    .variables(variables).send().join();
-
-            logger.info("zeebee workflow instance from process {} started with transactionId {}, instance key: {}", workflowId,
-                    transactionId, instance.getProcessInstanceKey());
-        } catch (ClientStatusException ex) {
-            logger.error("ClientStatusException occurred : {}", ex.getMessage());
-            throw ex;
-        }
+        ProcessInstanceEvent instance = createInstanceWithRetry(workflowId, variables);
+        logger.info("zeebee workflow instance from process {} started with transactionId {}, instance key: {}", workflowId,
+                transactionId, instance.getProcessInstanceKey());
         return transactionId;
     }
 
@@ -115,17 +101,33 @@ public class ZeebeProcessStarter {
         variables.put(ZeebeVariables.ORIGIN_DATE, Instant.now().toEpochMilli());
 
         logger.info("starting workflow HERE:");
-        try {
-            ProcessInstanceEvent instance = zeebeClient.newCreateInstanceCommand().bpmnProcessId(workflowId).latestVersion()
-                    .variables(variables).send().join();
-
-            logger.info("zeebee workflow instance from process {} started with transactionId {}, instance key: {}", workflowId,
-                    transactionId, instance.getProcessInstanceKey());
-        } catch (ClientStatusException ex) {
-            logger.error("ClientStatusException occurred : {}", ex.getMessage());
-            throw ex;
-        }
+        ProcessInstanceEvent instance = createInstanceWithRetry(workflowId, variables);
+        logger.info("zeebee workflow instance from process {} started with transactionId {}, instance key: {}", workflowId,
+                transactionId, instance.getProcessInstanceKey());
 
         return transactionId;
+    }
+
+    private ProcessInstanceEvent createInstanceWithRetry(String workflowId, Map<String, Object> variables) {
+        int maxRetries = 3;
+        int retryDelayMs = 500;
+        for (int attempt = 1; attempt <= maxRetries; attempt++) {
+            try {
+                return zeebeClient.newCreateInstanceCommand().bpmnProcessId(workflowId).latestVersion()
+                        .variables(variables).send().join();
+            } catch (ClientStatusException ex) {
+                if (attempt < maxRetries && ex.getStatus().getCode() == Status.Code.RESOURCE_EXHAUSTED) {
+                    logger.warn("Zeebe RESOURCE_EXHAUSTED on attempt {}/{}, retrying in {}ms", attempt, maxRetries, retryDelayMs);
+                    try {
+                        Thread.sleep(retryDelayMs);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                    }
+                } else {
+                    throw ex;
+                }
+            }
+        }
+        throw new RuntimeException("Unreachable");
     }
 }

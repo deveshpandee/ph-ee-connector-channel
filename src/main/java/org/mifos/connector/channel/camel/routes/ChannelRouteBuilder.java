@@ -251,8 +251,7 @@ public class ChannelRouteBuilder extends ErrorHandlerRouteBuilder {
 
                         String channelRequest = getVariableValue(variables.iterator(), "channelRequest");
                         if (channelRequest != null) {
-                            JSONObject channelRequestJson = new JSONObject(
-                                    channelRequest.substring(1, channelRequest.length() - 1).replace("\\\"", "\""));
+                            JSONObject channelRequestJson = new JSONObject(channelRequest);
                             String clientRefId = channelRequestJson.optString("clientRefId", null);
                             response.setClientRefId(clientRefId == null ? "000000" : clientRefId);
                         } else {
