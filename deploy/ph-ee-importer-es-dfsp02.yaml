@@ -1,0 +1,82 @@
+---
+# Deployment: ph-ee-importer-es for phee-dfsp02 tenant
+# Image: v1.14.0 (compatible with Zeebe 8.2.x Kafka export format)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ph-ee-importer-es
+  namespace: phee-dfsp02
+  labels:
+    app: ph-ee-importer-es
+    tenant: dfsp02
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ph-ee-importer-es
+  template:
+    metadata:
+      labels:
+        app: ph-ee-importer-es
+        tenant: dfsp02
+    spec:
+      containers:
+        - name: ph-ee-importer-es
+          image: docker.io/openmf/ph-ee-importer-es:v1.14.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            # Kafka configuration
+            # Env var KAFKA_BROKERS -> property kafka.brokers
+            - name: KAFKA_BROKERS
+              value: "10.126.100.9:9092"
+            # Unique consumer group per tenant/importer
+            - name: KAFKA_CONSUMER_GROUP
+              value: "dfsp02-es"
+            # Topic for dfsp02 Zeebe exports
+            - name: IMPORTER_KAFKA_TOPIC
+              value: "zeebe-export-dfsp02"
+            # Elasticsearch target
+            # Env var IMPORTER_ELASTICSEARCH_URL -> property importer.elasticsearch.url
+            - name: IMPORTER_ELASTICSEARCH_URL
+              value: "http://172.30.126.104:9200/"
+            - name: IMPORTER_ELASTICSEARCH_BULK_SIZE
+              value: "20"
+            - name: IMPORTER_ELASTICSEARCH_INDEX_PREFIX
+              value: "zeebe-record"
+            # Elasticsearch auth (disabled in this environment)
+            - name: ELASTICSEARCH_SECURITY_ENABLED
+              value: "false"
+            - name: ELASTICSEARCH_SSLVERIFICATION
+              value: "false"
+            # Data masking (can be enabled if needed)
+            - name: IMPORTER_MASKING_ENABLE
+              value: "false"
+            # Reporting
+            - name: REPORTING_ENABLED
+              value: "true"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 3
+      restartPolicy: Always

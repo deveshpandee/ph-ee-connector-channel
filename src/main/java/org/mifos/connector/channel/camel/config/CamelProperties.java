@@ -14,5 +14,7 @@ public final class CamelProperties {
     public static final String REGISTERING_INSTITUTION_ID = "X-Registering-Institution-ID";
     public static final String PARTY_LOOKUP_FSP_ID = "partyLookupFspId";
     public static final String PAYEE_DFSP_ID = "X-PayeeDFSP-ID";
+    public static final String PAYEE_TENANT_ID_HEADER = "X-PayeeTenant-ID";
+    public static final String PAYEE_TENANT_ID = "payeeTenantId";
 
 }

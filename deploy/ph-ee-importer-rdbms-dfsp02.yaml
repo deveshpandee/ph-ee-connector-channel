@@ -1,0 +1,140 @@
+---
+# ConfigMap: custom application-tenants.yml for dfsp02
+# Spring Boot will auto-load /config/application-tenants.yml ahead of the classpath one
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ph-ee-importer-rdbms-tenants
+  namespace: phee-dfsp02
+data:
+  application-tenants.yml: |
+    tenants:
+      connections:
+        - name: dfsp02
+          schema_server: 172.30.126.103
+          schema_name: dfsp02
+          schema_server_port: 3306
+          schema_username: mifos
+          schema_password: password
+          driver_class: "com.mysql.cj.jdbc.Driver"
+          jdbcProtocol: "jdbc"
+          jdbcSubProtocol: mysql
+          auto_update: true
+          pool_initial_size: 5
+          pool_validation_interval: 30000
+          pool_remove_abandoned: 1
+          pool_remove_abandoned_timeout: 60
+          pool_log_abandoned: 1
+          pool_abandon_when_percentage_full: 50
+          pool_test_on_borrow: 1
+          pool_max_active: 40
+          pool_min_idle: 20
+          pool_max_idle: 10
+          pool_suspect_timeout: 60
+          pool_time_between_eviction_runs_millis: 34000
+          pool_min_evictable_idle_time_millis: 60000
+          deadlock_max_retries: 0
+          deadlock_max_retry_interval: 1
+          schema_connection_parameters:
+---
+# Deployment: ph-ee-importer-rdbms for phee-dfsp02 tenant
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ph-ee-importer-rdbms
+  namespace: phee-dfsp02
+  labels:
+    app: ph-ee-importer-rdbms
+    tenant: dfsp02
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ph-ee-importer-rdbms
+  template:
+    metadata:
+      labels:
+        app: ph-ee-importer-rdbms
+        tenant: dfsp02
+    spec:
+      containers:
+        - name: ph-ee-importer-rdbms
+          image: docker.io/openmf/ph-ee-importer-rdbms:v1.14.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            # Kafka configuration
+            # Env var KAFKA_BROKERS -> property kafka.brokers
+            - name: KAFKA_BROKERS
+              value: "10.126.100.9:9092"
+            # Unique consumer group per tenant/importer to avoid rebalancing conflicts
+            - name: KAFKA_CONSUMER_GROUP
+              value: "dfsp02-rdbms"
+            # Topic for dfsp02 Zeebe exports
+            - name: IMPORTER_KAFKA_TOPIC
+              value: "zeebe-export-dfsp02"
+            - name: IMPORTER_KAFKA_RESET
+              value: "false"
+            - name: IMPORTER_KAFKA_AGGREATION_WINDOW_SECONDS
+              value: "2"
+            # Core datasource (meta/tenants schema — set to dfsp02 schema here)
+            # Property path: datasource.core.*
+            - name: DATASOURCE_CORE_HOST
+              value: "172.30.126.103"
+            - name: DATASOURCE_CORE_PORT
+              value: "3306"
+            - name: DATASOURCE_CORE_SCHEMA
+              value: "dfsp02"
+            - name: DATASOURCE_CORE_USERNAME
+              value: "mifos"
+            # NOTE: Change to "mifos" if password is "mifos" — check with:
+            #   mysql -u mifos -ppassword 172.30.126.103 dfsp02 -e 'SELECT 1;'
+            - name: DATASOURCE_CORE_PASSWORD
+              value: "password"
+            # Activate Spring profiles (local = flow transforms, tenants = tenant list)
+            - name: SPRING_PROFILES_ACTIVE
+              value: "local,tenants"
+            # Disable AWS S3 integration (no S3 in this environment)
+            - name: CLOUD_AWS_ENABLED
+              value: "false"
+            # Suppress AWS SDK from trying to detect EC2 metadata
+            - name: AWS_ACCESS_KEY
+              value: "disabled"
+            - name: AWS_SECRET_KEY
+              value: "disabled"
+            - name: CLOUD_AWS_REGION_STATIC
+              value: "us-east-1"
+          volumeMounts:
+            # Mount custom tenants config; Spring Boot auto-loads /config/ ahead of classpath
+            # (works when app runs from / i.e. no WORKDIR in Dockerfile)
+            - name: tenants-config
+              mountPath: /config
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8000
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8000
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 3
+      volumes:
+        - name: tenants-config
+          configMap:
+            name: ph-ee-importer-rdbms-tenants
+      restartPolicy: Always
