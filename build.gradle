@@ -13,13 +13,10 @@ plugins {
 }
 
 repositories {
+    flatDir { dirs 'libs' }
     mavenLocal()
     maven {
         url = uri('https://repo.maven.apache.org/maven2')
-    }
-
-    maven {
-        url = uri('https://jfrog.sandbox.fynarfin.io/artifactory/fyn-libs-snapshot')
     }
 }
 
