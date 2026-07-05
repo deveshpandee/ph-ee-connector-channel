@@ -55,6 +55,31 @@ spec:
                             port:
                                 number: 4200
 ---
+# Separate ingress for channel connector: needs backend-protocol HTTPS
+# because the connector's main server runs on TLS port 8443
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+    name: ops-channel-02
+    namespace: phee-dfsp02
+    annotations:
+        nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+        nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+        nginx.ingress.kubernetes.io/proxy-ssl-verify: "false"
+spec:
+    ingressClassName: nginx
+    rules:
+        - host: ops-web-02.phee.local
+          http:
+              paths:
+                  - path: /channel
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: ph-ee-connector-channel
+                            port:
+                                number: 8443
+---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -110,3 +135,28 @@ spec:
                             name: ph-ee-operations-web
                             port:
                                 number: 4200
+---
+# Separate ingress for channel connector: needs backend-protocol HTTPS
+# because the connector's main server runs on TLS port 8443
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+    name: ops-channel-03
+    namespace: phee-dfsp03
+    annotations:
+        nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+        nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
+        nginx.ingress.kubernetes.io/proxy-ssl-verify: "false"
+spec:
+    ingressClassName: nginx
+    rules:
+        - host: ops-web-03.phee.local
+          http:
+              paths:
+                  - path: /channel
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: ph-ee-connector-channel
+                            port:
+                                number: 8443
