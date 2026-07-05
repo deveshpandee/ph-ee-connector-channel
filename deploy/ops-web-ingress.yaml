@@ -1,0 +1,73 @@
+---
+# ops-web-02: serves React frontend + proxies /api and /oauth to the ops app
+# so the browser makes same-origin calls and CORS is never an issue
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+    name: ops-web-02
+    namespace: phee-dfsp02
+    annotations:
+        nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+spec:
+    ingressClassName: nginx
+    rules:
+        - host: ops-web-02.phee.local
+          http:
+              paths:
+                  - path: /api
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: ph-ee-operations-app
+                            port:
+                                number: 80
+                  - path: /oauth
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: ph-ee-operations-app
+                            port:
+                                number: 80
+                  - path: /
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: ph-ee-operations-web
+                            port:
+                                number: 80
+---
+# ops-web-03: same pattern for dfsp03
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+    name: ops-web-03
+    namespace: phee-dfsp03
+    annotations:
+        nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+spec:
+    ingressClassName: nginx
+    rules:
+        - host: ops-web-03.phee.local
+          http:
+              paths:
+                  - path: /api
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: ph-ee-operations-app
+                            port:
+                                number: 80
+                  - path: /oauth
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: ph-ee-operations-app
+                            port:
+                                number: 80
+                  - path: /
+                    pathType: Prefix
+                    backend:
+                        service:
+                            name: ph-ee-operations-web
+                            port:
+                                number: 80
