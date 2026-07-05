@@ -37,16 +37,16 @@ spec:
                     pathType: Prefix
                     backend:
                         service:
-                            name: ph-ee-operations-app
+                            name: ph-ee-operations-web
                             port:
-                                number: 80
+                                number: 4200
                   - path: /dfsp
                     pathType: Prefix
                     backend:
                         service:
-                            name: ph-ee-operations-app
+                            name: ph-ee-operations-web
                             port:
-                                number: 80
+                                number: 4200
                   - path: /
                     pathType: Prefix
                     backend:
@@ -93,16 +93,16 @@ spec:
                     pathType: Prefix
                     backend:
                         service:
-                            name: ph-ee-operations-app
+                            name: ph-ee-operations-web
                             port:
-                                number: 80
+                                number: 4200
                   - path: /dfsp
                     pathType: Prefix
                     backend:
                         service:
-                            name: ph-ee-operations-app
+                            name: ph-ee-operations-web
                             port:
-                                number: 80
+                                number: 4200
                   - path: /
                     pathType: Prefix
                     backend:
